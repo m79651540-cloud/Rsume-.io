@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Forza Drive Beyond</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0a0a0f;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: 'Rajdhani', sans-serif;
+    overflow: hidden;
+    color: #fff;
+  }
+  #gameWrap {
+    position: relative;
+    width: 420px;
+  }
+  #title {
+    font-family: 'Orbitron', monospace;
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: 6px;
+    color: #ff6600;
+    text-align: center;
+    margin-bottom: 6px;
+    text-transform: uppercase;
+  }
+  canvas {
+    display: block;
+    border: 1px solid #ff6600;
+    box-shadow: 0 0 30px rgba(255,102,0,0.3), 0 0 60px rgba(255,102,0,0.1);
+  }
+  #hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 8px 12px;
+    background: #0d0d18;
+    border: 1px solid #1a1a2e;
+    border-top: none;
+  }
+  .stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .stat-label {
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: #ff6600;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+  .stat-value {
+    font-family: 'Orbitron', monospace;
+    font-size: 22px;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1;
+  }
+  .stat-unit {
+    font-size: 9px;
+    color: #666;
+    letter-spacing: 2px;
+  }
+  #speedBar {
+    height: 3px;
+    background: #1a1a2e;
+    margin-top: 4px;
+    border-radius: 2px;
+    overflow: hidden;
+    width: 80px;
+  }
+  #speedFill {
+    height: 100%;
+    background: linear-gradient(90deg, #ff6600, #ff3300);
+    border-radius: 2px;
+    transition: width 0.1s;
+  }
+  #controls {
+    text-align: center;
+    padding: 8px;
+    font-size: 11px;
+    color: #444;
+    letter-spacing: 2px;
+    background: #0a0a0f;
+  }
+  #overlay {
+    position: absolute;
+    top: 24px;
+    left: 0;
+    right: 0;
+    bottom: 40px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.85);
+    z-index: 10;
+  }
+  #overlay h1 {
+    font-family: 'Orbitron', monospace;
+    font-size: 28px;
+    font-weight: 900;
+    color: #ff6600;
+    letter-spacing: 4px;
+    margin-bottom: 6px;
+  }
+  #overlay p {
+    font-size: 13px;
+    color: #888;
+    letter-spacing: 2px;
+    margin-bottom: 4px;
+  }
+  #overlay .score-display {
+    font-family: 'Orbitron', monospace;
+    font-size: 40px;
+    font-weight: 700;
+    color: #fff;
+    margin: 12px 0;
+  }
+  #startBtn {
+    margin-top: 20px;
+    background: #ff6600;
+    color: #fff;
+    border: none;
+    padding: 12px 40px;
+    font-family: 'Orbitron', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.2s;
+  }
+  #startBtn:hover { background: #ff3300; transform: scale(1.05); }
+  #best {
+    font-size: 11px;
+    color: #555;
+    letter-spacing: 2px;
+    margin-top: 8px;
+  }
+</style>
+</head>
+<body>
+<div id="gameWrap">
+  <div id="title">Forza Drive Beyond</div>
+  <canvas id="c" width="420" height="560"></canvas>
+  <div id="hud">
+    <div class="stat">
+      <div class="stat-label">Speed</div>
+      <div class="stat-value" id="speedVal">0</div>
+      <div class="stat-unit">KM/H</div>
+      <div id="speedBar"><div id="speedFill" style="width:0%"></div></div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Score</div>
+      <div class="stat-value" id="scoreVal">0</div>
+      <div class="stat-unit">PTS</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Best</div>
+      <div class="stat-value" id="bestVal">0</div>
+      <div class="stat-unit">PTS</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Lap</div>
+      <div class="stat-value" id="lapVal">1</div>
+      <div class="stat-unit">LEVEL</div>
+    </div>
+  </div>
+  <div id="controls">← → WASD TO STEER · SPACE TO NITRO</div>
+  <div id="overlay">
+    <h1>DRIVE BEYOND</h1>
+    <p>Dodge traffic. Survive longer. Go faster.</p>
+    <div class="score-display" id="finalScore" style="display:none">0</div>
+    <div id="gameOverText" style="display:none; color:#ff3300; font-size:12px; letter-spacing:3px;">CRASHED</div>
+    <button id="startBtn" onclick="startGame()">START ENGINE</button>
+    <div class="best" id="best">BEST: 0 PTS</div>
+  </div>
+</div>
+
+<script>
+const c = document.getElementById('c');
+const ctx = c.getContext('2d');
+const W = 420, H = 560;
+
+const ROAD_L = 80, ROAD_R = 340;
+const ROAD_W = ROAD_R - ROAD_L;
+const LANES = [130, 185, 240, 295];
+
+let state, best = 0;
+
+function initState() {
+  return {
+    running: false,
+    t: 0,
+    score: 0,
+    speed: 120,
+    nitro: 0,
+    nitroCooldown: 0,
+    lap: 1,
+    car: { x: LANES[1], y: H - 100, w: 30, h: 54, vx: 0 },
+    roadOffset: 0,
+    markings: Array.from({length: 10}, (_,i) => i * 80),
+    sideTrees: Array.from({length: 8}, (_,i) => ({ y: i * 90, side: i%2, anim: Math.random() })),
+    traffic: [],
+    trafficTimer: 0,
+    particles: [],
+    crashed: false,
+    flashTimer: 0
+  };
+}
+
+state = initState();
+
+function startGame() {
+  document.getElementById('overlay').style.display = 'none';
+  state = initState();
+  state.running = true;
+  loop();
+}
+
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.key] = true;
+  if (e.key === ' ') e.preventDefault();
+});
+window.addEventListener('keyup', e => keys[e.key] = false);
+
+function loop() {
+  if (!state.running) return;
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+function update() {
+  const dt = 1/60;
+  state.t += dt;
+
+  const spd = state.speed / 60;
+
+  state.roadOffset = (state.roadOffset + spd * 3) % 80;
+
+  state.markings = state.markings.map(y => {
+    y += spd * 3;
+    if (y > H + 40) y -= 800;
+    return y;
+  });
+
+  state.sideTrees = state.sideTrees.map(t => {
+    t.y += spd * 2.5;
+    if (t.y > H + 60) t.y -= 8 * 90 + 60;
+    return t;
+  });
+
+  let dx = 0;
+  if (keys['ArrowLeft'] || keys['a'] || keys['A']) dx = -1;
+  if (keys['ArrowRight'] || keys['d'] || keys['D']) dx = 1;
+
+  const steering = 200 + (state.speed - 120) * 0.3;
+  state.car.vx += dx * steering * dt;
+  state.car.vx *= 0.82;
+  state.car.x += state.car.vx * dt;
+  state.car.x = Math.max(ROAD_L + 20, Math.min(ROAD_R - 20, state.car.x));
+
+  if ((keys[' ']) && state.nitroCooldown <= 0) {
+    state.nitro = Math.min(state.nitro + 1, 60);
+    state.speed = Math.min(340, state.speed + 3);
+    for (let i = 0; i < 2; i++) {
+      state.particles.push({
+        x: state.car.x + (Math.random()-0.5)*10,
+        y: state.car.y + state.car.h/2 + 5,
+        vx: (Math.random()-0.5)*20,
+        vy: Math.random()*40+20,
+        life: 1,
+        color: Math.random()>0.5 ? '#ff6600' : '#ffaa00',
+        size: Math.random()*4+2
+      });
+    }
+    if (state.nitro >= 60) { state.nitroCooldown = 120; state.nitro = 0; }
+  } else {
+    state.speed = Math.max(state.speed - 0.3, 120 + state.lap * 10);
+  }
+  if (state.nitroCooldown > 0) state.nitroCooldown--;
+
+  state.speed = Math.min(state.speed + 0.03 + state.lap*0.01, 120 + state.lap*20);
+
+  state.trafficTimer--;
+  const interval = Math.max(40, 100 - state.lap * 8);
+  if (state.trafficTimer <= 0) {
+    state.trafficTimer = interval + Math.random()*30;
+    const lane = LANES[Math.floor(Math.random()*LANES.length)];
+    const colors = ['#e74c3c','#3498db','#2ecc71','#f39c12','#9b59b6','#1abc9c','#e67e22'];
+    state.traffic.push({
+      x: lane, y: -70,
+      w: 28, h: 50,
+      vy: spd * 1.5,
+      color: colors[Math.floor(Math.random()*colors.length)]
+    });
+  }
+
+  state.traffic.forEach(tr => { tr.y += spd * 3 - tr.vy; });
+  state.traffic = state.traffic.filter(tr => tr.y < H + 80);
+
+  for (const tr of state.traffic) {
+    if (Math.abs(tr.x - state.car.x) < (tr.w + state.car.w)/2 - 4 &&
+        Math.abs(tr.y - state.car.y) < (tr.h + state.car.h)/2 - 4) {
+      crash();
+      return;
+    }
+  }
+
+  state.score = Math.floor(state.t * (state.speed / 120) * 8);
+  state.lap = 1 + Math.floor(state.score / 2000);
+
+  state.particles = state.particles.filter(p => {
+    p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt * 2;
+    return p.life > 0;
+  });
+
+  if (state.flashTimer > 0) state.flashTimer--;
+
+  document.getElementById('speedVal').textContent = Math.round(state.speed);
+  document.getElementById('scoreVal').textContent = state.score;
+  document.getElementById('lapVal').textContent = state.lap;
+  document.getElementById('speedFill').style.width = Math.min(100, (state.speed/340)*100) + '%';
+}
+
+function crash() {
+  state.running = false;
+  state.crashed = true;
+  if (state.score > best) { best = state.score; localStorage.setItem('fdb_best', best); }
+  document.getElementById('bestVal').textContent = best;
+  document.getElementById('best').textContent = 'BEST: ' + best + ' PTS';
+
+  for (let i = 0; i < 30; i++) {
+    state.particles.push({
+      x: state.car.x, y: state.car.y,
+      vx: (Math.random()-0.5)*200,
+      vy: (Math.random()-0.5)*200,
+      life: 1, color: Math.random()>0.5 ? '#ff6600' : '#ff0000',
+      size: Math.random()*6+3
+    });
+  }
+
+  const crashDraw = () => {
+    drawScene();
+    state.particles.forEach(p => {
+      p.x += p.vx/60; p.y += p.vy/60; p.vy += 120/60; p.life -= 1/60*1.5;
+      if (p.life > 0) {
+        ctx.globalAlpha = p.life;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+        ctx.fill();
+      }
+    });
+    ctx.globalAlpha = 1;
+    state.particles = state.particles.filter(p => p.life > 0);
+    if (state.particles.length > 0) requestAnimationFrame(crashDraw);
+    else showGameOver();
+  };
+  requestAnimationFrame(crashDraw);
+}
+
+function showGameOver() {
+  const ov = document.getElementById('overlay');
+  ov.style.display = 'flex';
+  document.getElementById('finalScore').textContent = state.score;
+  document.getElementById('finalScore').style.display = 'block';
+  document.getElementById('gameOverText').style.display = 'block';
+  document.getElementById('startBtn').textContent = 'RESTART';
+  document.querySelector('#overlay h1').textContent = 'GAME OVER';
+}
+
+function drawScene() {
+  ctx.fillStyle = '#0a0a0f';
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.fillStyle = '#0f1520';
+  ctx.fillRect(0, 0, ROAD_L, H);
+  ctx.fillRect(ROAD_R, 0, W-ROAD_R, H);
+
+  const grad = ctx.createLinearGradient(ROAD_L, 0, ROAD_R, 0);
+  grad.addColorStop(0, '#1a1a1a');
+  grad.addColorStop(0.5, '#222');
+  grad.addColorStop(1, '#1a1a1a');
+  ctx.fillStyle = grad;
+  ctx.fillRect(ROAD_L, 0, ROAD_W, H);
+
+  ctx.strokeStyle = '#ff6600';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(ROAD_L, 0); ctx.lineTo(ROAD_L, H); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(ROAD_R, 0); ctx.lineTo(ROAD_R, H); ctx.stroke();
+
+  ctx.strokeStyle = '#333';
+  ctx.lineWidth = 1;
+  [LANES[1]+27, LANES[2]+27].forEach(lx => {
+    for (let i = 0; i < 10; i++) {
+      const y = (state.roadOffset + i*80) % H;
+      ctx.beginPath();
+      ctx.setLineDash([30, 50]);
+      ctx.moveTo(lx, y - 80); ctx.lineTo(lx, y);
+      ctx.stroke();
+    }
+  });
+  ctx.setLineDash([]);
+
+  state.sideTrees.forEach(t => {
+    const x = t.side ? ROAD_R + 20 : ROAD_L - 20;
+    ctx.fillStyle = '#1a3020';
+    ctx.beginPath(); ctx.arc(x, t.y, 10, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#0d2015';
+    ctx.fillRect(x-2, t.y+6, 4, 14);
+  });
+
+  state.traffic.forEach(tr => drawCar(tr.x, tr.y, tr.w, tr.h, tr.color, false));
+  drawCar(state.car.x, state.car.y, state.car.w, state.car.h, '#ff6600', true);
+
+  state.particles.forEach(p => {
+    if (!state.running) return;
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+}
+
+function draw() {
+  drawScene();
+  state.particles.forEach(p => {
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  if (state.speed > 280) {
+    const alpha = (state.speed - 280) / 60 * 0.3;
+    const wg = ctx.createRadialGradient(W/2, H/2, 50, W/2, H/2, W/2);
+    wg.addColorStop(0, 'rgba(255,102,0,0)');
+    wg.addColorStop(1, `rgba(255,60,0,${alpha})`);
+    ctx.fillStyle = wg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawCar(x, y, w, h, color, isPlayer) {
+  ctx.save();
+  ctx.translate(x, y);
+
+  if (isPlayer) {
+    ctx.shadowColor = '#ff6600';
+    ctx.shadowBlur = 12;
+  }
+
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.roundRect(-w/2, -h/2, w, h, 6);
+  ctx.fill();
+
+  ctx.fillStyle = isPlayer ? '#222' : '#111';
+  ctx.fillRect(-w/2+3, -h/2+6, w-6, h*0.35);
+
+  ctx.fillStyle = '#87ceeb';
+  ctx.globalAlpha = 0.7;
+  ctx.fillRect(-w/2+4, -h/2+8, w-8, h*0.28);
+  ctx.globalAlpha = 1;
+
+  ctx.fillStyle = isPlayer ? '#ffaa44' : '#fff';
+  ctx.fillRect(-w/2+2, -h/2+4, 8, 5);
+  ctx.fillRect(w/2-10, -h/2+4, 8, 5);
+
+  ctx.fillStyle = '#ff2200';
+  ctx.fillRect(-w/2+2, h/2-8, 8, 4);
+  ctx.fillRect(w/2-10, h/2-8, 8, 4);
+
+  ctx.fillStyle = '#111';
+  ctx.fillRect(-w/2-2, -h/2+8, 5, 10);
+  ctx.fillRect(w/2-3, -h/2+8, 5, 10);
+  ctx.fillRect(-w/2-2, h/2-18, 5, 10);
+  ctx.fillRect(w/2-3, h/2-18, 5, 10);
+
+  if (isPlayer) {
+    const stripeH = 6;
+    ctx.fillStyle = 'rgba(255,255,255,0.15)';
+    ctx.fillRect(-w/2, -stripeH/2, w, stripeH);
+  }
+
+  ctx.restore();
+}
+
+const savedBest = localStorage.getItem('fdb_best');
+if (savedBest) { best = parseInt(savedBest); document.getElementById('best').textContent = 'BEST: ' + best + ' PTS'; document.getElementById('bestVal').textContent = best; }
+
+drawScene();
+</script>
+</body>
+</html>
